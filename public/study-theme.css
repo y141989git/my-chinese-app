@@ -514,3 +514,33 @@ main .header-quote button { color: var(--vermilion); }
     }
 }
 
+
+
+/* V86.2.1 — Four equal progress tiles */
+#app .stats.total-stats {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 8px;
+}
+#app .total-stats > .stat {
+    min-width: 0;
+    padding: 10px 8px;
+    font-size: 12px;
+    min-height: 0;
+}
+#app .total-stats > .stat b {
+    font-size: clamp(18px, 4vw, 28px);
+    margin: 4px 0;
+}
+#app .total-stats > .stat small {
+    display: none;
+}
+@media (max-width: 700px) {
+    #app .stats.total-stats {
+        gap: 4px;
+    }
+    #app .total-stats > .stat {
+        padding: 8px 4px;
+        font-size: 10px;
+    }
+}
