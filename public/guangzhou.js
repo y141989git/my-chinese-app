@@ -4,7 +4,7 @@ window.GuangzhouLessons=(()=>{
  const tabs=[['overview','Обзор'],['words','Слова и фразы'],['idioms','Идиомы'],['grammar','Грамматика'],['feedback','Отзывы учителя'],['lessons','По урокам']];
  const dateLabel=d=>{const [m,n]=d.split('.');return n+' '+(m==='3'?'марта':'апреля')};
  const clean=t=>t.replace(/\[(强|加油|呲牙)\]/g,(_,x)=>({'强':'👍','加油':'💪','呲牙':'😊'}[x]));
- async function load(){if(content||loading)return;loading=true;try{const r=await fetch('/guangzhou.json?v=20261112');if(!r.ok)throw Error();content=await r.json()}catch{error='Не удалось загрузить уроки. Проверь связь и попробуй ещё раз.'}finally{loading=false;if(view==='guangzhou')render()}}
+ async function load(){if(content||loading)return;loading=true;try{await window.ChineseLoginReady;content=await window.ChineseAuth.material('guangzhou.json')}catch{error='Не удалось загрузить уроки. Проверь связь и попробуй ещё раз.'}finally{loading=false;if(view==='guangzhou')render()}}
  function entries(){const q=fold(query);return content.entries.filter(e=>(tab!=='idioms'||e.kind==='idiom')&&(tab!=='words'||!featured||e.featured)&&(!topic||e.topic===topic)&&(!day||e.dates.includes(day))&&(!q||fold(e.zh+' '+e.py+' '+e.ru+' '+e.topic).includes(q)))}
  function quote(q){return `<article class="gz-quote"><span class="tag">${esc(q.label)} · ${dateLabel(q.date)}</span><div class="zh">${esc(q.zh)}</div><div class="py">${esc(q.py)}</div><p>${esc(q.ru)}</p></article>`}
  function sourceLink(n){return `<a href="${esc(content.sourceUrl)}?tab=t.0" target="_blank" rel="noopener">Конспект${n?' · абзац '+n:''} ↗</a>`}

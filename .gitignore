@@ -47,3 +47,10 @@ yarn-error.log*
 # Personal standalone progress
 /.local-data/
 /backups/
+
+# Private Chinese learning data
+/public/source.json
+/public/raw.json
+/public/legacy-progress.json
+/public/guangzhou.json
+/public/lesson-notes.json

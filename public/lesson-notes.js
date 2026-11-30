@@ -3,7 +3,7 @@ window.LessonNotes=(()=>{
  let opened=false,notes=null,loading=false,error='',query='',tab='',page=0;
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const normalize=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
- async function load(){if(notes||loading)return;loading=true;error='';try{const response=await fetch('/lesson-notes.json');if(!response.ok)throw Error();notes=await response.json();}catch{error='Не удалось загрузить конспект. Попробуй ещё раз.'}finally{loading=false;render();}}
+ async function load(){if(notes||loading)return;loading=true;error='';try{await window.ChineseLoginReady;notes=await window.ChineseAuth.material('lesson-notes.json');}catch{error='Не удалось загрузить конспект. Попробуй ещё раз.'}finally{loading=false;render();}}
  function html(){
   let content='';
   if(opened){
