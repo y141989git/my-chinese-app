@@ -39,7 +39,22 @@
     });
   }
 
+  let offlineUser = null;
   window.ChineseAuth = {
+    async localSession() {
+      if (!navigator.onLine) {
+        try {
+          const id = localStorage.getItem('chinese-offline-user');
+          if (id) return {user:{id},offline:true};
+        } catch {}
+      }
+      const session = await this.session();
+      if (session) {
+        offlineUser = session.user.id;
+        localStorage.setItem('chinese-offline-user', offlineUser);
+      }
+      return session;
+    },
     client,
 
     async session() {
@@ -61,6 +76,7 @@
     async logout() {
       const { error } = await client.auth.signOut();
       if (error) throw error;
+      localStorage.removeItem('chinese-offline-user');
       location.reload();
     },
 
@@ -70,7 +86,7 @@
       if (!['source.json', 'raw.json'].includes(name))
         throw Error('Недопустимый файл');
 
-      const session = await this.session();
+      const session = await this.localSession();
       if (!session) throw Error('Требуется вход');
 
       const key = session.user.id + '/' + name;
@@ -112,17 +128,17 @@
     },
 
     async material(name) {
-      const session = await this.session();
+      const session = await this.localSession();
       if (!session) throw Error('Требуется вход');
-
-      const { data, error } = await client
-        .from('private_materials')
-        .select('content')
-        .eq('user_id', session.user.id)
-        .eq('material_key', name)
-        .single();
-
+      const key = session.user.id + '/material/' + name;
+      let cached;
+      try { cached = await dictionaryCache('readonly',key); } catch {}
+      if (!navigator.onLine && cached) return cached.content;
+      const {data,error} = await client.from('private_materials')
+        .select('content').eq('user_id',session.user.id)
+        .eq('material_key',name).single();
       if (error) throw error;
+      try { await dictionaryCache('readwrite',key,{content:data.content,savedAt:Date.now()}); } catch {}
       return data.content;
     }
   };

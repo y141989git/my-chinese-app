@@ -3,6 +3,8 @@
 let db=null,records=new Map(),baseline=new Map(),started=false,busy=false,timer=null,remoteOK=false,signInPath='',currentStatus='Подключаю синхронизацию…';
 const ready=new Promise(resolve=>{try{const r=indexedDB.open('my-chinese-sync',1);r.onupgradeneeded=()=>r.result.createObjectStore('metadata');r.onsuccess=()=>{db=r.result;const q=db.transaction('metadata').objectStore('metadata').get('records');q.onsuccess=()=>{records=new Map((q.result||[]).map(x=>[x.key,x]));resolve()};q.onerror=()=>resolve()};r.onerror=()=>resolve();r.onblocked=()=>resolve()}catch{resolve()}});
 function remember(){if(!db)return;try{db.transaction('metadata','readwrite').objectStore('metadata').put([...records.values()],'records')}catch{}}
+function pending(){return [...records.values()].filter(r=>r.dirty).length}
+function offlineStatus(){return 'Офлайн · ожидают отправки: '+pending()}
 function status(text){currentStatus=text;document.querySelectorAll('[data-sync-status]').forEach(el=>el.textContent=text)}
 function toMap(p){const m=new Map();for(const [id,v]of Object.entries(p.hskMarks||{}))m.set('k:'+id,v);for(const [id,v]of Object.entries(p.activity||{}))m.set('v:'+id,v);for(const [id,d]of Object.entries(p.activeTime||{}))m.set('a:'+id,d);for(const [day,d]of Object.entries(p.training||{}))m.set('t:'+day,d);for(const [id,d]of Object.entries(p.writing||{}))m.set('w:'+id,d);for(const [id,d]of Object.entries(p.edits||{})){const {_search,...v}=d;m.set('e:'+id,v)}for(const id of p.deleted||[])m.set('d:'+id,true);for(const id of p.completed||[])m.set('c:'+id,true);for(const r of p.extraRaw||[])m.set('r:'+r.id,r);for(const h of p.history||[])m.set('h:'+h.time+':'+(h.id??h.index??'')+':'+(h.mode??''),h);return m}
 function fromRecords(){const p={version:2,edits:{},deleted:[],completed:[],extraRaw:[],history:[],training:{},hskMarks:{},writing:{},activeTime:{},activity:{}};for(const r of records.values()){if(r.value===null)continue;const id=r.key.slice(2),value=structuredClone(r.value);if(r.key.startsWith('k:'))p.hskMarks[id]=value;else if(r.key.startsWith('v:'))p.activity[id]=value;else if(r.key.startsWith('a:'))p.activeTime[id]=value;else if(r.key.startsWith('t:'))p.training[id]=value;else if(r.key.startsWith('w:'))p.writing[id]=value;else if(r.key.startsWith('e:'))p.edits[id]=value;else if(r.key.startsWith('d:')&&r.value)p.deleted.push(id);else if(r.key.startsWith('c:')&&r.value)p.completed.push(id);else if(r.key.startsWith('r:'))p.extraRaw.push(value);else if(r.key.startsWith('h:'))p.history.push(value)}p.history.sort((a,b)=>a.time-b.time);p.history=p.history.slice(-500);return p}
@@ -118,14 +120,14 @@ async function push(){
   remember();
 }
 
-async function exchange(apply=true){if(busy||!started)return;busy=true;status('Сохраняю в аккаунте…');try{let changed=await pull();await push();changed=(await pull())||changed;remoteOK=true;remember();const result=fromRecords();if(changed&&apply&&window.applyCloudState){setBaseline(result);window.applyCloudState(result)}status('✓ Сохранено в аккаунте')}catch(e){remoteOK=false;status(e.auth?'Войти для синхронизации':'Нет связи · изменения на устройстве');remember()}finally{busy=false;if(remoteOK&&[...records.values()].some(r=>r.dirty)){clearTimeout(timer);timer=setTimeout(()=>exchange(),1000)}}}
+async function exchange(apply=true){if(busy||!started)return;if(!navigator.onLine){remoteOK=false;status(offlineStatus());return}busy=true;status('Сохраняю в аккаунте…');try{let changed=await pull();await push();changed=(await pull())||changed;remoteOK=true;remember();const result=fromRecords();if(changed&&apply&&window.applyCloudState){setBaseline(result);window.applyCloudState(result)}status('✓ Сохранено в аккаунте')}catch(e){remoteOK=false;status(e.auth?'Войти для синхронизации':offlineStatus());remember()}finally{busy=false;if(remoteOK&&[...records.values()].some(r=>r.dirty)){clearTimeout(timer);timer=setTimeout(()=>exchange(),1000)}}}
 window.ChineseCloud={
  async start(local){await window.ChineseLoginReady;await ready;capture(local,true);started=true;await exchange(false);const p=fromRecords();setBaseline(p);return p},
- schedule(p){if(!started)return;capture(p);status(navigator.onLine?'Ожидает сохранения…':'Нет связи · изменения на устройстве');clearTimeout(timer);timer=setTimeout(()=>exchange(),600)},
+ schedule(p){if(!started)return;capture(p);status(navigator.onLine?'Ожидает сохранения…':offlineStatus());clearTimeout(timer);timer=setTimeout(()=>exchange(),600)},
  async sync(){if(!started)return;if(signInPath){window.top.location.assign(signInPath);return}clearTimeout(timer);await exchange()},
  getStatus(){return currentStatus},
  isOnline(){return remoteOK},
  refreshStatus(){status(currentStatus)}
 };
-window.addEventListener('online',()=>exchange());document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')exchange()});setInterval(()=>{if(document.visibilityState==='visible')exchange()},45000);
+window.addEventListener('offline',()=>{remoteOK=false;status(offlineStatus())});window.addEventListener('online',()=>exchange());document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')exchange()});setInterval(()=>{if(document.visibilityState==='visible')exchange()},45000);
 })();

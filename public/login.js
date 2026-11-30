@@ -6,7 +6,7 @@
       let session = null;
 
       try {
-        session = await ChineseAuth.session();
+        session = await ChineseAuth.localSession();
       } catch (e) {
         console.warn('Session unavailable');
       }
@@ -51,7 +51,7 @@
           </button>
           <p id="loginError" role="alert"
             style="color:#a33;"></p>
-          <small>Защищённый вход · V86.1</small>
+          <small>Защищённый вход · V86.3</small>
         </form>
       `;
 
@@ -73,6 +73,7 @@
               this.elements.password.value
             );
 
+            localStorage.setItem('chinese-offline-user', session.user.id);
             this.elements.password.value = '';
             screen.remove();
             resolve(session);
